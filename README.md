@@ -1,3 +1,42 @@
+> **DevOps-Задачник (Classbook).** Учебный форк [miniflux/v2](https://github.com/miniflux/v2), зафиксирован на теге `2.3.3`.
+> Лицензия исходного проекта — Apache-2.0 (см. `LICENSE`).
+
+## Что изменено в форке
+
+- **Удалено** всё, что по задаче делаешь сам: Dockerfile'ы и упаковка (`packaging/`), GitHub Actions (`.github/`), devcontainer, Docker Compose-примеры, Ansible-роль, sysvinit, Grafana-дашборд, `Procfile`, Docker/rpm/deb-цели в `Makefile`.
+- **Добавлен** публичный эндпоинт `GET /version` без авторизации — по нему доказываешь, какой commit развёрнут:
+  ```json
+  {"version":"2.3.3","commit":"<полный SHA>","build_date":"2026-09-24T21:17:28Z"}
+  ```
+- `commit` — **полный** SHA. Передаётся при сборке через ldflags (`make miniflux COMMIT=<sha>`), иначе берётся из git-метаданных сборки. Если собираешь без `.git` и без `COMMIT`, будет `Unknown (built outside VCS)`.
+
+## Запуск локально
+
+Нужны Go (версия — в `go.mod`) и PostgreSQL.
+
+```bash
+docker run -d --name miniflux-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=miniflux -p 5432:5432 postgres:17-alpine
+DATABASE_URL='postgres://postgres:postgres@localhost/miniflux?sslmode=disable' make run
+```
+
+Открой http://localhost:8080 (логин `admin`, пароль `test123` — только для локальной разработки).
+
+## Полезное для задачи
+
+| Что | Как |
+|---|---|
+| Сборка бинарника с версией | `make miniflux VERSION=<tag> COMMIT=<sha>` |
+| Тесты и линтеры | `make test`, `make lint` |
+| Миграции БД | `RUN_MIGRATIONS=1` при старте или `miniflux -migrate` |
+| Создание админа | `CREATE_ADMIN=1 ADMIN_USERNAME=... ADMIN_PASSWORD=...` или `miniflux -create-admin` |
+| Адрес и порт | `LISTEN_ADDR=0.0.0.0:8080`, внешний адрес — `BASE_URL` |
+| Liveness / readiness | `/liveness` (`/healthz`), `/readiness` (`/readyz`) — readiness проверяет доступ к БД, без БД отдаёт 503 |
+| Версия | `/version` |
+| API для тестовых данных | `/v1/...` (категории, фиды, импорт OPML), коллекции запросов — в `contrib/bruno` |
+| Все параметры | `miniflux -help`, `man ./miniflux.1`, https://miniflux.app/docs/configuration.html |
+
+---
+
 Miniflux 2
 ==========
 

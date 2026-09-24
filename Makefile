@@ -1,10 +1,10 @@
 APP             := miniflux
-DOCKER_IMAGE    := miniflux/miniflux
-VERSION         := $(shell git describe --tags --exact-match 2>/dev/null)
-LD_FLAGS        := "-s -w -X 'miniflux.app/v2/internal/version.Version=$(VERSION)'"
+VERSION         ?= $(shell git describe --tags --exact-match 2>/dev/null)
+COMMIT          ?= $(shell git rev-parse HEAD 2>/dev/null)
+BUILD_DATE      ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
+LD_FLAGS        := "-s -w -X 'miniflux.app/v2/internal/version.Version=$(VERSION)' -X 'miniflux.app/v2/internal/version.Commit=$(COMMIT)' -X 'miniflux.app/v2/internal/version.BuildDate=$(BUILD_DATE)'"
 PKG_LIST        := $(shell go list ./... | grep -v /vendor/)
 DB_URL          := postgres://postgres:postgres@localhost/miniflux_test?sslmode=disable
-DOCKER_PLATFORM := amd64
 
 export PGPASSWORD := postgres
 
@@ -28,13 +28,7 @@ export PGPASSWORD := postgres
 	test \
 	lint \
 	integration-test \
-	clean-integration-test \
-	docker-image \
-	docker-image-distroless \
-	docker-images \
-	rpm \
-	debian \
-	debian-packages
+	clean-integration-test
 
 miniflux:
 	@ go build -buildmode=pie -ldflags=$(LD_FLAGS) -o $(APP)
@@ -88,7 +82,7 @@ run:
 	@ LOG_DATE_TIME=1 LOG_LEVEL=debug RUN_MIGRATIONS=1 CREATE_ADMIN=1 ADMIN_USERNAME=admin ADMIN_PASSWORD=test123 go run main.go
 
 clean:
-	@ rm -f $(APP)-* $(APP) $(APP)*.rpm $(APP)*.deb $(APP)*.exe $(APP)*.sha256
+	@ rm -f $(APP)-* $(APP) $(APP)*.exe $(APP)*.sha256
 
 add-string:
 	cd internal/locale/translations && \
@@ -131,40 +125,3 @@ clean-integration-test:
 	@ kill -9 `cat /tmp/miniflux.pid`
 	@ rm -f /tmp/miniflux.pid /tmp/miniflux.log
 	@ psql -U postgres -c 'drop database if exists miniflux_test;'
-
-docker-image:
-	docker build --pull -t $(DOCKER_IMAGE):$(VERSION) -f packaging/docker/alpine/Dockerfile .
-
-docker-image-distroless:
-	docker build -t $(DOCKER_IMAGE):$(VERSION) -f packaging/docker/distroless/Dockerfile .
-
-docker-images:
-	docker buildx build \
-		--platform linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6,linux/riscv64 \
-		--file packaging/docker/alpine/Dockerfile \
-		--tag $(DOCKER_IMAGE):$(VERSION) \
-		--push .
-
-rpm: clean
-	@ docker build \
-		-t miniflux-rpm-builder \
-		-f packaging/rpm/Dockerfile \
-		.
-	@ docker run --rm \
-		-v ${PWD}:/root/rpmbuild/RPMS/x86_64 miniflux-rpm-builder \
-		rpmbuild -bb --define "_miniflux_version $(VERSION)" /root/rpmbuild/SPECS/miniflux.spec
-
-debian:
-	@ docker buildx build --load \
-		--platform linux/$(DOCKER_PLATFORM) \
-		-t miniflux-deb-builder \
-		-f packaging/debian/Dockerfile \
-		.
-	@ docker run --rm --platform linux/$(DOCKER_PLATFORM) \
-		-v ${PWD}:/pkg miniflux-deb-builder
-
-debian-packages: clean
-	$(MAKE) debian DOCKER_PLATFORM=amd64
-	$(MAKE) debian DOCKER_PLATFORM=arm64
-	$(MAKE) debian DOCKER_PLATFORM=arm/v7
-	$(MAKE) debian DOCKER_PLATFORM=riscv64
