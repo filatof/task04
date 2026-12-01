@@ -5,3 +5,18 @@
 *.deb
 *.rpm
 miniflux-*
+
+# --- deusops task04: секреты и локальное состояние ---
+.env
+!.env.example
+*.vault-pass
+.vault_pass*
+kubeconfig*
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.DS_Store
+.structuretask04
+
