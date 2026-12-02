@@ -1,0 +1,12 @@
+virtual_environment_api_token = "changeme@pam!changeme=***changeme***"
+virtual_environment_endpoint = "https://10.10.0.1:8006/"
+ssh_public_key = "ssh-ed25519 AAAAC3*************************** local"
+user_name = "user_ubuntu"
+user_passwd = "password"
+
+homelab_servers = {
+  proxy01          = { ip = "10.10.0.150", vm_id = 2001 }
+  review01         = { ip = "10.10.0.151", vm_id = 2002 }
+  db01             = { ip = "10.10.0.152", vm_id = 2003 }
+  runner01         = { ip = "10.10.0.153", vm_id = 2004 }
+}

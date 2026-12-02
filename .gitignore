@@ -19,4 +19,5 @@ kubeconfig*
 !*.tfvars.example
 .DS_Store
 .structuretask04
+.terraform.lock.hcl
 

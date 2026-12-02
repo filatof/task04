@@ -1,0 +1,49 @@
+# Lima configuration for Ubuntu 24.04
+vmType: "vz"
+
+images:
+  - location: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-arm64.img"
+    arch: "aarch64"
+
+cpus: 2
+memory: "2GiB"
+disk: "10GiB"
+
+networks:
+  #- lima: shared
+  - lima: bridged
+
+containerd:
+  system: false
+  user: false
+         
+provision:
+  - mode: system
+    script: |
+      #!/bin/bash
+      set -eux -o pipefail
+
+      # Create static IP netplan config (eth0 is stable in Lima VZ VMs)
+      cat > /etc/netplan/99-static-ip.yaml <<EOF
+      network:
+        version: 2
+        ethernets:
+          eth0:
+            dhcp4: false
+            addresses:
+              - 192.168.1.152/24
+            routes:
+              - to: default
+                via: 192.168.1.1
+            nameservers:
+              addresses:
+                - 192.168.1.4
+                - 1.1.1.1
+      EOF
+      chmod 600 /etc/netplan/99-static-ip.yaml
+      netplan generate
+      netplan apply
+
+      # Install packages
+      apt-get update
+      apt-get install -y python3 python3-pip ansible git
