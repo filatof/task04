@@ -27,3 +27,20 @@ sudo -u postgres psql -c "SELECT datname, datacl FROM pg_database WHERE datname 
 # Проверка подключения к чужой базе
 sudo -u postgres psql -c "SELECT has_database_privilege('review_mr_101', 'review_mr_102', 'CONNECT');"
 sudo -u postgres psql -c "SELECT has_database_privilege('review_mr_102', 'review_mr_101', 'CONNECT');"
+
+# Удаление базы, удаление владельца и удаление роли
+sudo -u postgres psql -c "DROP DATABASE review_mr_101 WITH (FORCE);"
+sudo -u postgres psql -c "DROP OWNED BY review_mr_101;"
+sudo -u postgres psql -c "DROP ROLE review_mr_101;"
+
+# Удаление строки из pg_hba.conf
+sudo sed -i -E '/^host[[:space:]]+review_mr_101[[:space:]]+review_mr_101[[:space:]]+10\.10\.0\.151\/32[[:space:]]+scram-sha-256/d' /etc/postgresql/*/main/pg_hba.conf
+# можно удалить проще
+sudo sed -i '/review_mr_101/d' /etc/postgresql/*/main/pg_hba.conf
+
+# Перечитать файл pg_hba.conf
+sudo -u postgres psql -c 'SELECT pg_reload_conf();'
+
+# Удалить продленее сертификата  
+sudo acme.sh --remove -d mr-101.91-122-220-136.nip.io --ecc
+sudo rm -rf .acme.sh/mr-101.91-122-220-136.nip.io_ecc/ /etc/acme/mr-101.91-122-220-136.nip.io_ecc/
