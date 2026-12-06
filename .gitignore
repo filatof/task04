@@ -5,6 +5,7 @@
 *.deb
 *.rpm
 miniflux-*
+.codegraph
 
 # --- deusops task04: секреты и локальное состояние ---
 .env

@@ -1,12 +1,14 @@
+name: ${COMPOSE_PROJECT_NAME:?}
 services:
   miniflux:
     image: miniflux:${IMAGE_TAG:?"Please set IMAGE_TAG in .env file"}  
-    container_name: miniflux
+  
     restart: always
     ports:
-      - "8080:8080"
+      - "${HOST}:${APP_PORT}:8080"
     
     environment:
+      - BASE_URL=${BASE_URL}
       - DATABASE_URL=${DATABASE_URL}
       - RUN_MIGRATIONS=1
       - CREATE_ADMIN=1
