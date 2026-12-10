@@ -68,6 +68,8 @@ DB_PASS=""  # будет сгенерирован ниже
 # Порт для приложения, формируемый на основе MR_ID (например, 10101 для MR_ID=101)
 APP_PORT=$((10000 + MR_ID)) 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Версия postgers
+VERSION_POSTGRES="18"
 
 
 # Проверим существует ли окружение на удаленном сервере
@@ -142,7 +144,7 @@ else
 fi
 
 # 3. Проверяем наличие правила в pg_hba.conf и добавляем при необходимости
-PG_HBA=\$(ls /etc/postgresql/*/main/pg_hba.conf | head -n 1)
+PG_HBA=\$(ls /etc/postgresql/${VERSION_POSTGRES}/main/pg_hba.conf | head -n 1)
 HBA_RULE="host    ${DB_NAME}    ${DB_USER}    ${IP_ADDRESS_REVIEW}/32    scram-sha-256"
 
 if ! sudo grep -qE "^host[[:space:]]+${DB_NAME}[[:space:]]+${DB_USER}[[:space:]]+" "\${PG_HBA}"; then

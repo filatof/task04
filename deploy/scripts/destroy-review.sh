@@ -37,6 +37,7 @@ DB_NAME="review_mr_${MR_ID}"
 IP_ADDRESS="91.122.220.136"
 IP_ADDRESS_DASH="${IP_ADDRESS//./-}"
 DOMAIN="mr-${MR_ID}.${IP_ADDRESS_DASH}.nip.io"
+VERSION_POSTGRES="18"
 
 # Удаляем конфиг nginx на сервере proxy
 ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_PROXY}" "sudo rm -f /etc/nginx/conf.d/mr-${MR_ID}.conf && sudo nginx -t && sudo nginx -s reload"
@@ -52,7 +53,7 @@ ssh -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_DB}" "bash -s" << EOF
 set -e
 cd /tmp
 # 1. Удаляем правило из pg_hba.conf и перечитываем конфигурацию (сначала закрываем доступ извне)
-PG_HBA=\$(ls /etc/postgresql/*/main/pg_hba.conf | head -n 1)
+PG_HBA=\$(ls /etc/postgresql/${VERSION_POSTGRES}/main/pg_hba.conf | head -n 1)
 
 if sudo grep -qE "^host[[:space:]]+${DB_NAME}[[:space:]]+${DB_USER}[[:space:]]+" "\${PG_HBA}"; then
     echo "Удаляем правило для ${DB_NAME} и ${DB_USER} из \${PG_HBA}..."

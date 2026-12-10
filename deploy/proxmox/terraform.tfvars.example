@@ -1,8 +1,21 @@
 virtual_environment_api_token = "changeme@pam!changeme=***changeme***"
 virtual_environment_endpoint = "https://10.10.0.1:8006/"
-ssh_public_key = "ssh-ed25519 AAAAC3*************************** local"
+
+ssh_public_keys = [
+  "ssh-ed25519 AAAA****************",
+  "ssh-ed25519 AAA*****************",
+  "ssh-ed25519 AAA*****************"
+]
+runner_ssh_private_key = <<-EOT
+-----BEGIN OPENSSH PRIVATE KEY-----
+b3*********************************DE=
+-----END OPENSSH PRIVATE KEY-----
+EOT
+
 user_name = "user_ubuntu"
 user_passwd = "password"
+mail = "my@example.com"
+version_postgres = "18"
 
 homelab_servers = {
   proxy01          = { ip = "10.10.0.150", vm_id = 2001 }

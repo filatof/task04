@@ -8,10 +8,29 @@ variable "virtual_environment_api_token" {
   description = "The api roken the Proxmox Virtual Environment API (example: root@pam!for-terraform-provider=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)"
 }
 
-variable "ssh_public_key" {
-  type        = string
+variable "ssh_public_keys" {
+  type        = list(string)
   description = "SSH Puclic key for VMs (example: ssh-rsa ...)"
 }
+
+variable "runner_ssh_private_key" {
+  type        = string
+  description = "Приватный SSH-ключ для доступа runner01 к остальным ВМ"
+  sensitive   = true
+}
+
+variable "mail" {
+  type        = string
+  description = "емаил для регистрации"
+  sensitive   = true
+}
+
+variable "version_postgres" {
+  type        = string
+  description = "Версия postgresql"
+  default = "18"
+}
+
 
 variable "gateway_ip" {
   type = string

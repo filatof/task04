@@ -45,7 +45,7 @@ resource "proxmox_virtual_environment_vm" "ubuntu" {
     user_account {
       username = var.user_name
       password = var.user_passwd
-      keys     = [var.ssh_public_key]
+      keys     = var.ssh_public_keys
     }
 
     ip_config {
