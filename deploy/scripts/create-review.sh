@@ -211,7 +211,7 @@ ssh -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_PROXY}" "bash -s" << EOF
 set -e
 if [ ! -f /etc/acme/${DOMAIN}_ecc/fullchain.cer ]; then
     if ! sudo test -f /root/.acme.sh/${DOMAIN}_ecc/fullchain.cer; then
-        sudo /root/.acme.sh/acme.sh --issue -d ${DOMAIN} -w /var/www/acme --keylength ec-256
+        sudo /root/.acme.sh/acme.sh --issue -d ${DOMAIN} -w /var/www/acme --keylength ec-384
     fi
     sudo mkdir -p "/etc/acme/${DOMAIN}_ecc"
     sudo /root/.acme.sh/acme.sh --install-cert -d ${DOMAIN} --ecc \
