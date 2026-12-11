@@ -105,6 +105,10 @@ resource "proxmox_virtual_environment_file" "user_data_cloud_config" {
       #--------------Настройка review01--------------------
       %{if each.key == "review01"}
         - usermod -aG docker ${var.user_name}
+        - DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent
+        - iptables -I DOCKER-USER 1 -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+        - iptables -I DOCKER-USER 2 -p tcp -m conntrack --ctorigdstport 10000:10999 ! -s ${var.homelab_servers["proxy01"].ip} -j DROP
+        - netfilter-persistent save
       %{endif}
       #---------------Насттройка runner01----------------
       %{if each.key == "runner01"}
