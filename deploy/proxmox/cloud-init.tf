@@ -23,6 +23,14 @@ resource "proxmox_virtual_environment_file" "user_data_cloud_config" {
       %{endif}
 
       write_files:
+        - path: /home/${var.user_name}/.ssh/authorized_keys
+          owner: ${var.user_name}:${var.user_name}
+          permissions: '0600'
+          defer: true
+          content: |
+            %{for key in var.ssh_public_keys}
+            ${key}
+            %{endfor}
         - path: /etc/hosts
           append: true
           content: |

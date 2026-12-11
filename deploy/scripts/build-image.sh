@@ -29,7 +29,7 @@ for SHA in "${COMMITS[@]}"; do
     echo "Образ $TAG успешно собран." >&2
   fi
 
-  BUILT_TAGS+=("$TAG")
+  BUILT_TAGS+=("$SHA")
 done
 
 # Возвращаем собранные теги в stdout 
