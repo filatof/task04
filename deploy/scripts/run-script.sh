@@ -43,6 +43,8 @@ done
 ssh  "${SSH_USER}@${IP_ADDRESS_RUNNER}" "bash -s" << 'EOF'
 set -euo pipefail
 cd ~/task04/deploy/scripts/
+# Обновим репозиторий 
+git pull origin main
 TAGS=($(bash ./build-image.sh))
 if [ "${#TAGS[@]}" -lt 2 ]; then
   echo "Ошибка: ожидалось 2 тега, получено ${#TAGS[@]}" >&2
