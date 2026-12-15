@@ -1,0 +1,41 @@
+
+
+stages:
+  - test
+  - build
+
+workflow:
+  rules:
+    # Запускаем конвеер только для MR
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+variables:
+  DOCKER_CLI_IMAGE: "docker:29-cli"
+  DOCKER_DIND_IMAGE: "docker:29-dind"
+  
+test_app:
+  stage: test
+  interruptible: true
+  image: golang:1.26.0-bookworm
+  script:
+    - make test
+  tags:
+    - runner_task04
+
+# --------------------------------------------------------------- build -------
+build_app:
+  stage: build
+  interruptible: true
+  image: ${DOCKER_CLI_IMAGE}
+  services:
+    - name: ${DOCKER_DIND_IMAGE}
+      alias: docker
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+  script:
+    - docker build --build-arg COMMIT="$CI_COMMIT_SHA" --build-arg VERSION="mr-$CI_MERGE_REQUEST_IID" -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
+    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+  tags:
+    - runner_task04
