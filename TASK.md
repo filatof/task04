@@ -25,7 +25,7 @@
 
 ## Normal
 
-- [ ] **N1.** Поставь GitLab Runner на runner01. MR-пайплайн: тесты, сборка и публикация образа в GitLab Container Registry с тегом `$CI_COMMIT_SHA`. review01 скачивает образы по deploy-токену только на чтение.
+- [x] **N1.** Поставь GitLab Runner на runner01. MR-пайплайн: тесты, сборка и публикация образа в GitLab Container Registry с тегом `$CI_COMMIT_SHA`. review01 скачивает образы по deploy-токену только на чтение.
 - [ ] **N2.** Добавь job `deploy_review`: по SSH вызывает `create-review.sh` с номером MR и SHA, регистрирует environment `review/mr-<номер>` со ссылкой в MR. SSH-ключ — в CI-переменной типа File без флага Protected.
 - [ ] **N3.** Добавь smoke-тест после деплоя: дождаться `/readiness` и сверить `/version` с `$CI_COMMIT_SHA`, при расхождении — провал пайплайна.
 - [ ] **N4.** Добавь ручной job `stop_review_app` через `on_stop` и `auto_stop_in`. Он не должен зависеть от кода ветки, которой после merge может уже не быть.
