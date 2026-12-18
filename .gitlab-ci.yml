@@ -4,6 +4,7 @@ stages:
   - test
   - build
   - deploy
+  - smoke_test
 
 workflow:
   rules:
@@ -60,5 +61,28 @@ deploy_review:
     name: review/mr-$CI_MERGE_REQUEST_IID
     url: https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io
     
+  tags:
+    - runner_task04
+
+smoke:
+  stage: smoke_test
+  image: debian:bookworm-slim
+  variables:
+    APP_URL: "https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io"
+  script:
+    - apt update
+    - apt install -y curl ca-certificates
+    - |
+      for i in $(seq 1 30); do
+        curl -fsS "$APP_URL/readiness" > /dev/null 2>&1 && break
+        sleep 2
+      done
+      curl -fsS "$APP_URL/readiness" > /dev/null 2>&1 || { echo 'ОШИБКА: readiness не отвечает'; exit 1; }
+      ACTUAL_COMMIT=$(curl -fsS "$APP_URL/version" | grep -oE '"commit":"[0-9a-f]+"' | cut -d'"' -f4)
+      if [ "${ACTUAL_COMMIT}" != "$CI_COMMIT_SHA" ]; then 
+        echo "ОШИБКА: /version=${ACTUAL_COMMIT}, ожидался $CI_COMMIT_SHA" 
+        exit 1 
+      fi
+      echo "OK: $APP_URL, commit $ACTUAL_COMMIT" 
   tags:
     - runner_task04
