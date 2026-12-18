@@ -45,7 +45,7 @@ ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_PROXY}" "sudo rm -f /etc/ngin
 ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_PROXY}" "if sudo test -d /root/.acme.sh/${DOMAIN}_ecc; then sudo /root/.acme.sh/acme.sh --remove -d ${DOMAIN} --ecc; fi"
 ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_PROXY}" "sudo rm -rf /root/.acme.sh/${DOMAIN}_ecc /etc/acme/${DOMAIN}_ecc"
 #Останавливаем docker-compose на удаленном сервере
-ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}" "if [ -d '${TARGET_DIR}' ]; then cd '${TARGET_DIR}' && docker compose down --remove-orphans; fi"
+ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}" "if [ -f '${TARGET_DIR}/docker-compose.yaml' ]; then cd '${TARGET_DIR}' && docker compose down --remove-orphans; fi"
                                                               
 #--------------------------------------------УДАЛЕНИЕ РОЛИ И БД--------------------------------------------
 # Удаляем роль, БД и проверяем что БД и роль удалены на сервере БД
