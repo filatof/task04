@@ -58,7 +58,7 @@ IP_ADDRESS_REVIEW="10.10.0.151"
 IP_ADDRESS_DB="10.10.0.152"
 # Логин и пароль для админки Miniflux
 ADMIN_USERNAME="admin"
-ADMIN_PASSWORD="test123"
+ADMIN_PASSWORD="${REVIEW_ADMIN_PASSWORD:?'Please set REVIEW_ADMIN_PASSWORD'}"
 # Логин на сервере для SSH
 USER_SERV="fill"
 # Параметры для подключения к БД
@@ -182,8 +182,8 @@ EOF
 COMPOSE_SRC="${SCRIPT_DIR}/../ci/docker-compose.yaml"
 # передаем docker-compose.yaml на удаленный сервер
 ssh -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}" "cat > '${TARGET_DIR}/docker-compose.yaml'" < "${COMPOSE_SRC}"
-# Проверяем что образ miniflux:${IMAGE_TAG} существует на review01
-ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}" "docker image inspect miniflux:${IMAGE_TAG} >/dev/null" || { echo "Образ miniflux:${IMAGE_TAG} отсутствует на review01"; false; }
+# Проверяем что образ registry.gitlab.com/filatof/task04:${IMAGE_TAG:?"Please set IMAGE_TAG in .env file"} существует на review01
+ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}"  "docker pull registry.gitlab.com/filatof/task04:${IMAGE_TAG} || { echo 'registry.gitlab.com/filatof/task04:${IMAGE_TAG}' отсутствует на review01; false; }"
 # Запускаем docker-compose up на удаленном сервере
 ssh -n -i "${KEY_AUTH}" "${USER_SERV}@${IP_ADDRESS_REVIEW}" "cd ${TARGET_DIR} && docker compose up -d"
 

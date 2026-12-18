@@ -1,8 +1,7 @@
 name: ${COMPOSE_PROJECT_NAME:?}
 services:
   miniflux:
-    image: miniflux:${IMAGE_TAG:?"Please set IMAGE_TAG in .env file"}  
-  
+    image: registry.gitlab.com/filatof/task04:${IMAGE_TAG:?"Please set IMAGE_TAG in .env file"}  
     restart: always
     ports:
       - "${HOST}:${APP_PORT}:8080"
