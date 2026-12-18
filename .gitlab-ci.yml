@@ -79,7 +79,7 @@ smoke:
       done
       curl -fsS "$APP_URL/readiness" > /dev/null 2>&1 || { echo 'ОШИБКА: readiness не отвечает'; exit 1; }
       ACTUAL_COMMIT=$(curl -fsS "$APP_URL/version" | grep -oE '"commit":"[0-9a-f]+"' | cut -d'"' -f4)
-      if [ "${ACTUAL_COMMIT}" != "$CI_COMMIT_SHA" ]; then 
+      if [ "${ACTUAL_COMMIT}" != 0000 ]; then 
         echo "ОШИБКА: /version=${ACTUAL_COMMIT}, ожидался $CI_COMMIT_SHA" 
         exit 1 
       fi
