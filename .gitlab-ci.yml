@@ -3,6 +3,7 @@
 stages:
   - test
   - build
+  - deploy
 
 workflow:
   rules:
@@ -37,5 +38,27 @@ build_app:
   script:
     - docker build --build-arg COMMIT="$CI_COMMIT_SHA" --build-arg VERSION="mr-$CI_MERGE_REQUEST_IID" -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
     - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
+  tags:
+    - runner_task04
+
+#-------------------------------------------------- deploy -----------------------
+deploy_review:
+  stage: deploy
+  image: debian:bookworm-slim
+  before_script:
+    - apt update
+    - apt install -y openssh-client curl openssl gettext-base ca-certificates
+    - mkdir -p ~/.ssh
+    - chmod 700 ~/.ssh
+    - install -m 600 "$SSH_PRIVATE_KEY" ~/.ssh/runner_ed25519
+    - install -m 644 "$SSH_KNOWN_HOSTS" ~/.ssh/known_hosts
+  script:
+    - bash deploy/ci/create-review.sh "$CI_MERGE_REQUEST_IID" "$CI_COMMIT_SHA"
+    
+  
+  environment:
+    name: review/mr-$CI_MERGE_REQUEST_IID
+    url: https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io
+    
   tags:
     - runner_task04
