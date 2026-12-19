@@ -24,7 +24,7 @@ test_app:
   tags:
     - runner_task04
 
-# --------------------------------------------------------------- build -------
+# --------------------------------- build ------------------------------
 build_app:
   stage: build
   interruptible: true
@@ -42,27 +42,43 @@ build_app:
   tags:
     - runner_task04
 
-#-------------------------------------------------- deploy -----------------------
-deploy_review:
+#----------------------------- deploy --------------------------------------
+# Подготавливаем ssh соединение 
+.ssh_setup:
   stage: deploy
   image: debian:bookworm-slim
   before_script:
     - apt update
-    - apt install -y openssh-client curl openssl gettext-base ca-certificates
+    - apt install -y openssh-client curl openssl gettext-base ca-certificates git
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - install -m 600 "$SSH_PRIVATE_KEY" ~/.ssh/runner_ed25519
     - install -m 644 "$SSH_KNOWN_HOSTS" ~/.ssh/known_hosts
+  tags:
+    - runner_task04
+
+deploy_review:
+  extends: .ssh_setup 
   script:
     - bash deploy/ci/create-review.sh "$CI_MERGE_REQUEST_IID" "$CI_COMMIT_SHA"
-    
-  
   environment:
     name: review/mr-$CI_MERGE_REQUEST_IID
     url: https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io
-    
-  tags:
-    - runner_task04
+    on_stop: stop_review_app
+    auto_stop_in: 3 days
+  
+stop_review_app:
+  extends: .ssh_setup      
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - WORK_DIR="$(mktemp -d)"
+    - git clone --depth 1 --branch "$CI_DEFAULT_BRANCH" "$CI_REPOSITORY_URL" "$WORK_DIR"
+    - bash "$WORK_DIR/deploy/ci/destroy-review.sh" "$CI_MERGE_REQUEST_IID"
+  when: manual
+  environment:
+    name: review/mr-$CI_MERGE_REQUEST_IID
+    action: stop
 
 smoke:
   stage: smoke_test
