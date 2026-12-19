@@ -65,7 +65,7 @@ deploy_review:
     name: review/mr-$CI_MERGE_REQUEST_IID
     url: https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io
     on_stop: stop_review_app
-    auto_stop_in: 5 minutes
+    auto_stop_in: 3 days
   
 stop_review_app:
   extends: .ssh_setup      
