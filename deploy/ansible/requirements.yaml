@@ -1,0 +1,5 @@
+collections:
+  - name: community.docker
+    version: "5.4.1"
+  - name: community.postgresql
+    version: "5.1.3"
