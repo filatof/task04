@@ -1,9 +1,59 @@
-- name: Ping
-  hosts: all
+---
+- name: Настройка postgres
+  hosts: db
   become: true
   tasks:
-   - name: Example from an Ansible Playbook
-     ansible.builtin.ping:
+    - name: Ensure python3-psycopg2
+      ansible.builtin.apt:
+        name: python3-psycopg2
+        state: present
 
-  
-  
+    - name: Ensure acl is installed (для корректной работы become_user)
+      ansible.builtin.apt:
+        name: acl
+        state: present
+      
+    - name: Create user and role
+      community.postgresql.postgresql_user:
+        login_db: postgres  # в начале подключаемя к системной базе, чтобы создать роль
+        name: "review_mr_{{ mr_id }}"
+        password: "{{ vault_postgres_password }}"
+        role_attr_flags: LOGIN # В Postgres пользователь — это роль с правом LOGIN
+        state: present
+      become_user: postgres
+      no_log: true
+    
+    - name: "Create a new database with name review_mr_{{ mr_id }}"
+      community.postgresql.postgresql_db:
+        #login_db: postgres
+        name: "review_mr_{{ mr_id }}"
+        owner: "review_mr_{{ mr_id }}" # Сразу делаем нового пользователя владельцем БД
+        state: present
+      become_user: postgres
+
+    - name: Revoke CONNECT privilege on database from PUBLIC
+      community.postgresql.postgresql_privs:
+        login_db: "review_mr_{{ mr_id }}" # Теперь подключаемся уже к созданной базе
+        state: absent
+        privs: CONNECT,TEMP
+        type: database
+        roles: PUBLIC
+      become_user: postgres
+
+    - name: "Grant user review_mr_{{ mr_id }}  access to databases review_mr_{{ mr_id }} from {{ hostvars['review01'].ansible_host }}"
+      community.postgresql.postgresql_pg_hba:
+        dest: /etc/postgresql/18/main/pg_hba.conf
+        contype: host
+        users: "review_mr_{{ mr_id }}"
+        source: "{{ hostvars['review01'].ansible_host }}/32"
+        databases: "review_mr_{{ mr_id }}"
+        method: scram-sha-256
+      become_user: postgres
+      notify: Reload postgresql 
+
+  handlers:
+    - name: Reload postgresql
+      ansible.builtin.service:
+        name: postgresql
+        state: reloaded
+      become: yes
