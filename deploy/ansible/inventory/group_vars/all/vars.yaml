@@ -1,2 +1,5 @@
 ansible_python_interpreter: "/usr/bin/python3"
 ansible_user: "fill"
+admin_username: "admin"
+app_port: 10000
+review_port: "{{ (app_port | int) + (mr_id | int) }}"

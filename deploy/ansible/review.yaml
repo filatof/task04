@@ -31,7 +31,7 @@
         state: present
       become_user: postgres
 
-    - name: Revoke CONNECT privilege on database from PUBLIC
+    - name: Revoke CONNECT,TEMP privilege on database from PUBLIC
       community.postgresql.postgresql_privs:
         login_db: "review_mr_{{ mr_id }}" # Теперь подключаемся уже к созданной базе
         state: absent
@@ -57,3 +57,49 @@
         name: postgresql
         state: reloaded
       become: yes
+
+- name: Настройка группы review
+  hosts: review
+  become: true
+  tasks:
+    - name: Create directory /srv/review/mr-<id>
+      ansible.builtin.file:
+        path: "/srv/review/mr-{{ mr_id }}"
+        owner: fill
+        group: fill
+        state: directory
+        mode: '0755'
+    
+    - name: Template a .env file to /srv/review/mr-<id>/.env
+      ansible.builtin.template:
+        src: templates/env.j2
+        dest: /srv/review/mr-{{ mr_id }}/.env
+        owner: fill
+        group: fill
+        mode: '0600'
+      no_log: true
+    
+    - name: Create docker-compose.yaml
+      ansible.builtin.copy:
+        src: files/docker-compose.yaml
+        dest: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
+        owner: fill
+        group: fill
+        mode: '0644'
+    
+    - name: Start docker compose
+      community.docker.docker_compose_v2:
+        project_src: "/srv/review/mr-{{ mr_id }}"
+        state: present
+        pull: missing
+      become: false
+
+    - name: Check /readiness handler 
+      ansible.builtin.uri:
+        url: "http://{{ hostvars['review01'].ansible_host }}:{{ review_port }}/readiness"
+        return_content: true
+      register: readiness_result
+      until: readiness_result.status == 200
+      retries: 30
+      delay: 2
+      
