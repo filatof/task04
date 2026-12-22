@@ -3,3 +3,9 @@ ansible_user: "fill"
 admin_username: "admin"
 app_port: 10000
 review_port: "{{ (app_port | int) + (mr_id | int) }}"
+ip_address: "91.122.220.136"
+ip_address_dash: "{{ ip_address | replace('.', '-') }}"
+domain: "mr-{{ mr_id }}.{{ ip_address_dash }}.nip.io"
+acme_dir: "/etc/acme/{{ domain }}_ecc"
+acme_directory: "https://acme-v02.api.letsencrypt.org/directory"
+
