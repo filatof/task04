@@ -1,58 +1,78 @@
 ---
+- name: Проверим параметры в экстраварс
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Validate input parameters
+      ansible.builtin.assert:
+        that:
+          - review_state in ['present', 'absent']
+          - (mr_id | default('') | string) is match('^[0-9]+$')
+          - review_state == 'absent' or (image_tag | default('') | string) is match('^[a-fA-F0-9]{40}$')
+        fail_msg: >-
+          Ошибка параметров! Проверьте:
+          review_state={{ review_state }},
+          mr_id={{ mr_id | default('не задан') }},
+          image_tag={{ image_tag | default('не задан') }}
+
+
 - name: Настройка группы db
   hosts: db
   become: true
   tasks:
-    - name: Ensure python3-psycopg2
-      ansible.builtin.apt:
-        name: python3-psycopg2
-        state: present
+    - name: Общий блок задач для db
+      when: review_state == "present"
+      block:
+        - name: "Ensure python3-psycopg2"
+          ansible.builtin.apt:
+            name: python3-psycopg2
+            state: present
 
-    - name: Ensure acl is installed (для корректной работы become_user)
-      ansible.builtin.apt:
-        name: acl
-        state: present
-      
-    - name: Create user and role
-      community.postgresql.postgresql_user:
-        login_db: postgres  # в начале подключаемя к системной базе, чтобы создать роль
-        name: "review_mr_{{ mr_id }}"
-        password: "{{ vault_postgres_password }}"
-        role_attr_flags: LOGIN # В Postgres пользователь — это роль с правом LOGIN
-        state: present
-      become_user: postgres
-      no_log: true
-    
-    - name: "Create a new database with name review_mr_{{ mr_id }}"
-      community.postgresql.postgresql_db:
-        #login_db: postgres
-        name: "review_mr_{{ mr_id }}"
-        owner: "review_mr_{{ mr_id }}" # Сразу делаем нового пользователя владельцем БД
-        state: present
-      become_user: postgres
+        - name: "Ensure acl is installed (для корректной работы become_user)"
+          ansible.builtin.apt:
+            name: acl
+            state: present
+          
+        - name: "Create user and role"
+          community.postgresql.postgresql_user:
+            login_db: postgres  # в начале подключаемя к системной базе, чтобы создать роль
+            name: "review_mr_{{ mr_id }}"
+            password: "{{ vault_postgres_password }}"
+            role_attr_flags: LOGIN # В Postgres пользователь — это роль с правом LOGIN
+            state: present
+          become_user: postgres
+          no_log: true
+        
+        - name: "Create a new database with name review_mr_{{ mr_id }}"
+          community.postgresql.postgresql_db:
+            #login_db: postgres
+            name: "review_mr_{{ mr_id }}"
+            owner: "review_mr_{{ mr_id }}" # Сразу делаем нового пользователя владельцем БД
+            state: present
+          become_user: postgres
 
-    - name: Revoke CONNECT,TEMP privilege on database from PUBLIC
-      community.postgresql.postgresql_privs:
-        login_db: "review_mr_{{ mr_id }}" # Теперь подключаемся уже к созданной базе
-        state: absent
-        privs: CONNECT,TEMP
-        type: database
-        roles: PUBLIC
-      become_user: postgres
+        - name: "Revoke CONNECT,TEMP privilege on database from PUBLIC"
+          community.postgresql.postgresql_privs:
+            login_db: "review_mr_{{ mr_id }}" # Теперь подключаемся уже к созданной базе
+            state: absent
+            privs: CONNECT,TEMP
+            type: database
+            roles: PUBLIC
+          become_user: postgres
 
-    - name: "Grant user review_mr_{{ mr_id }}  access to databases review_mr_{{ mr_id }} from {{ hostvars['review01'].ansible_host }}"
-      community.postgresql.postgresql_pg_hba:
-        dest: /etc/postgresql/18/main/pg_hba.conf
-        contype: host
-        users: "review_mr_{{ mr_id }}"
-        source: "{{ hostvars['review01'].ansible_host }}/32"
-        databases: "review_mr_{{ mr_id }}"
-        method: scram-sha-256
-      become_user: postgres
-      notify: Reload postgresql 
+        - name: "Grant user review_mr_{{ mr_id }}  access to databases review_mr_{{ mr_id }} from {{ hostvars['review01'].ansible_host }}"
+          community.postgresql.postgresql_pg_hba:
+            dest: /etc/postgresql/18/main/pg_hba.conf
+            contype: host
+            users: "review_mr_{{ mr_id }}"
+            source: "{{ hostvars['review01'].ansible_host }}/32"
+            databases: "review_mr_{{ mr_id }}"
+            method: scram-sha-256
+          become_user: postgres
+          notify: Reload postgresql 
 
   handlers:
-    - name: Reload postgresql
+    - name: "Reload postgresql"
       ansible.builtin.service:
         name: postgresql
         state: reloaded
@@ -62,182 +82,188 @@
   hosts: review
   become: true
   tasks:
-    - name: Create directory /srv/review/mr-<id>
-      ansible.builtin.file:
-        path: "/srv/review/mr-{{ mr_id }}"
-        owner: fill
-        group: fill
-        state: directory
-        mode: '0755'
-    
-    - name: Template a .env file to /srv/review/mr-<id>/.env
-      ansible.builtin.template:
-        src: templates/env.j2
-        dest: /srv/review/mr-{{ mr_id }}/.env
-        owner: fill
-        group: fill
-        mode: '0600'
-      no_log: true
-    
-    - name: Create docker-compose.yaml
-      ansible.builtin.copy:
-        src: files/docker-compose.yaml
-        dest: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
-        owner: fill
-        group: fill
-        mode: '0644'
-    
-    - name: Start docker compose
-      community.docker.docker_compose_v2:
-        project_src: "/srv/review/mr-{{ mr_id }}"
-        state: present
-        pull: missing
-      become: false
+    - name: Общий блок задач для review
+      when: review_state == "present"
+      block:
+        - name: "Create directory /srv/review/mr-<id>"
+          ansible.builtin.file:
+            path: "/srv/review/mr-{{ mr_id }}"
+            owner: fill
+            group: fill
+            state: directory
+            mode: '0755'
+        
+        - name: "Template a .env file to /srv/review/mr-<id>/.env"
+          ansible.builtin.template:
+            src: templates/env.j2
+            dest: /srv/review/mr-{{ mr_id }}/.env
+            owner: fill
+            group: fill
+            mode: '0600'
+          no_log: true
+        
+        - name: "Create docker-compose.yaml"
+          ansible.builtin.copy:
+            src: files/docker-compose.yaml
+            dest: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
+            owner: fill
+            group: fill
+            mode: '0644'
+        
+        - name: "Start docker compose"
+          community.docker.docker_compose_v2:
+            project_src: "/srv/review/mr-{{ mr_id }}"
+            state: present
+            pull: missing
+          become: false
 
 - name: Настройка группы proxy
   hosts: proxy
   become: true
   tasks:
-    # Создаем ключ аккаунта
-    - name: Generate ACME account key
-      community.crypto.openssl_privatekey:
-        path: /etc/acme/account.key
-        type: ECC
-        curve: secp256r1
-        mode: '0600'
-    # Регистрация ключа аккаунта
-    - name: Ensure ACME account exists
-      community.crypto.acme_account:
-        acme_directory: "{{ acme_directory }}"
-        account_key_src: /etc/acme/account.key
-        state: present
-        terms_agreed: true
-
-    # Проверим есть ли цепочка для этого домена
-    - name: Check cert /etc/acme/<domain>_ecc/fullchain.cer
-      ansible.builtin.stat:
-        path: "{{ acme_dir }}/fullchain.cer"
-      register: cert
-
-    # "if": сертификата нет — готовим HTTP, выпускаем, устанавливаем
-    - name: Bootstrap HTTP and certificate
-      when: not cert.stat.exists
+    - name: Общий блок задач для proxy
+      when: review_state == "present"
       block:
-        - name: "Render HTTP config"
+        # Создаем ключ аккаунта
+        - name: "Generate ACME account key"
+          community.crypto.openssl_privatekey:
+            path: /etc/acme/account.key
+            type: ECC
+            curve: secp256r1
+            mode: '0600'
+        # Регистрация ключа аккаунта
+        - name: "Ensure ACME account exists"
+          community.crypto.acme_account:
+            acme_directory: "{{ acme_directory }}"
+            account_key_src: /etc/acme/account.key
+            state: present
+            terms_agreed: true
+
+        # Проверим есть ли цепочка для этого домена
+        - name: "Check cert /etc/acme/<domain>_ecc/fullchain.cer"
+          ansible.builtin.stat:
+            path: "{{ acme_dir }}/fullchain.cer"
+          register: cert
+
+        # "if": сертификата нет — готовим HTTP, выпускаем, устанавливаем
+        - name: "Bootstrap HTTP and certificate"
+          when: not cert.stat.exists
+          block:
+            - name: "Render HTTP config"
+              ansible.builtin.template:
+                src: "review-http.conf.j2"
+                dest: "/etc/nginx/conf.d/mr-{{ mr_id }}.conf"
+                mode: '0644'
+              notify: "Reload nginx"
+
+            - name: "Apply nginx config before ACME"
+              ansible.builtin.meta: flush_handlers
+
+            - name: "Ensure ACME directories"
+              ansible.builtin.file:
+                path: "{{ acme_dir }}"
+                state: directory
+                mode: '0750'
+
+            - name: "Generate domain private key"
+              community.crypto.openssl_privatekey:
+                path: "{{ acme_dir }}/{{ domain }}.key"
+                type: ECC
+                curve: secp384r1
+                mode: '0600'
+
+            - name: "Generate CSR"
+              community.crypto.openssl_csr:
+                path: "{{ acme_dir }}/{{ domain }}.csr"
+                privatekey_path: "{{ acme_dir }}/{{ domain }}.key"
+                common_name: "{{ domain }}"
+                subject_alt_name:
+                  - "DNS:{{ domain }}"
+              register: csr
+
+                # ВЫЗОВ 1: создаём заказ и получаем данные челленджа
+            - name: "Create ACME challenge"
+              community.crypto.acme_certificate:
+                acme_directory: "{{ acme_directory }}"
+                account_key_src: /etc/acme/account.key
+                modify_account: false
+                csr: "{{ acme_dir }}/{{ domain }}.csr"
+                dest: "{{ acme_dir }}/cert.cer"
+                fullchain_dest: "{{ acme_dir }}/fullchain.cer"
+                chain_dest: "{{ acme_dir }}/chain.cer"
+                challenge: http-01
+              register: acme_challenge
+
+            - name: "Ensure challenge directory exists"
+              ansible.builtin.file:
+                path: "/var/www/acme/.well-known/acme-challenge"
+                state: directory
+                mode: '0755'
+
+            - name: "Publish http-01 challenge files"
+              ansible.builtin.copy:
+                dest: "/var/www/acme/{{ item.value['http-01'].resource }}"
+                content: "{{ item.value['http-01'].resource_value }}"
+                mode: '0644'
+              loop: "{{ acme_challenge.challenge_data | dict2items }}"
+              when:
+                - acme_challenge is changed
+                - "'http-01' in item.value"
+
+            # ВЫЗОВ 2: валидируем и сохраняем сертификат
+            - name: "Validate challenge and save certificate"
+              community.crypto.acme_certificate:
+                acme_directory: "{{ acme_directory }}"
+                account_key_src: /etc/acme/account.key
+                modify_account: false
+                csr: "{{ acme_dir }}/{{ domain }}.csr"
+                dest: "{{ acme_dir }}/cert.cer"
+                fullchain_dest: "{{ acme_dir }}/fullchain.cer"
+                chain_dest: "{{ acme_dir }}/chain.cer"
+                challenge: http-01
+                data: "{{ acme_challenge }}"
+              when: acme_challenge is changed
+
+            - name: "Remove challenge files"
+              ansible.builtin.file:
+                path: "/var/www/acme/{{ item.value['http-01'].resource }}"
+                state: absent
+              loop: "{{ acme_challenge.challenge_data | dict2items }}"
+              when:
+                - acme_challenge is changed
+                - "'http-01' in item.value"
+
+        # выполняется всегда: и после bootstrap, и когда сертификат уже был
+        - name: "Render full nginx config with HTTPS"
           ansible.builtin.template:
-            src: "review-http.conf.j2"
+            src: "templates/review.conf.j2"
             dest: "/etc/nginx/conf.d/mr-{{ mr_id }}.conf"
             mode: '0644'
           notify: "Reload nginx"
 
-        - name: "Apply nginx config before ACME"
+        - name: "Apply nginx config"
           ansible.builtin.meta: flush_handlers
 
-        - name: "Ensure ACME directories"
-          ansible.builtin.file:
-            path: "{{ acme_dir }}"
-            state: directory
-            mode: '0750'
-
-        - name: "Generate domain private key"
-          community.crypto.openssl_privatekey:
-            path: "{{ acme_dir }}/{{ domain }}.key"
-            type: ECC
-            curve: secp384r1
-            mode: '0600'
-
-        - name: "Generate CSR"
-          community.crypto.openssl_csr:
-            path: "{{ acme_dir }}/{{ domain }}.csr"
-            privatekey_path: "{{ acme_dir }}/{{ domain }}.key"
-            common_name: "{{ domain }}"
-            subject_alt_name:
-              - "DNS:{{ domain }}"
-          register: csr
-
-            # ВЫЗОВ 1: создаём заказ и получаем данные челленджа
-        - name: "Create ACME challenge"
-          community.crypto.acme_certificate:
-            acme_directory: "{{ acme_directory }}"
-            account_key_src: /etc/acme/account.key
-            modify_account: false
-            csr: "{{ acme_dir }}/{{ domain }}.csr"
-            dest: "{{ acme_dir }}/cert.cer"
-            fullchain_dest: "{{ acme_dir }}/fullchain.cer"
-            chain_dest: "{{ acme_dir }}/chain.cer"
-            challenge: http-01
-          register: acme_challenge
-
-        - name: "Ensure challenge directory exists"
-          ansible.builtin.file:
-            path: "/var/www/acme/.well-known/acme-challenge"
-            state: directory
-            mode: '0755'
-
-        - name: "Publish http-01 challenge files"
-          ansible.builtin.copy:
-            dest: "/var/www/acme/{{ item.value['http-01'].resource }}"
-            content: "{{ item.value['http-01'].resource_value }}"
-            mode: '0644'
-          loop: "{{ acme_challenge.challenge_data | dict2items }}"
-          when:
-            - acme_challenge is changed
-            - "'http-01' in item.value"
-
-        # ВЫЗОВ 2: валидируем и сохраняем сертификат
-        - name: "Validate challenge and save certificate"
-          community.crypto.acme_certificate:
-            acme_directory: "{{ acme_directory }}"
-            account_key_src: /etc/acme/account.key
-            modify_account: false
-            csr: "{{ acme_dir }}/{{ domain }}.csr"
-            dest: "{{ acme_dir }}/cert.cer"
-            fullchain_dest: "{{ acme_dir }}/fullchain.cer"
-            chain_dest: "{{ acme_dir }}/chain.cer"
-            challenge: http-01
-            data: "{{ acme_challenge }}"
-          when: acme_challenge is changed
-
-        - name: "Remove challenge files"
-          ansible.builtin.file:
-            path: "/var/www/acme/{{ item.value['http-01'].resource }}"
-            state: absent
-          loop: "{{ acme_challenge.challenge_data | dict2items }}"
-          when:
-            - acme_challenge is changed
-            - "'http-01' in item.value"
-
-    # выполняется всегда: и после bootstrap, и когда сертификат уже был
-    - name: "Render full nginx config with HTTPS"
-      ansible.builtin.template:
-        src: "templates/review.conf.j2"
-        dest: "/etc/nginx/conf.d/mr-{{ mr_id }}.conf"
-        mode: '0644'
-      notify: "Reload nginx"
-
-    - name: "Apply nginx config"
-      ansible.builtin.meta: flush_handlers
-
-    - name: "Check /readiness handler"
-      ansible.builtin.uri:
-        url: "https://{{ domain }}/readiness"
-        return_content: true
-      register: readiness_result
-      until: readiness_result.status == 200
-      retries: 30
-      delay: 2
-    
-    - name: "Request version handler"
-      ansible.builtin.uri:
-        url: "https://{{ domain }}/version"
-        return_content: true
-      register: version
-    
-    - name: "Verify deployed JSON version matches image_tag"
-      ansible.builtin.assert:
-        that:
-          - version.json.commit == image_tag 
-        fail_msg: "Версия не совпадает! Ожидалось: {{ image_tag }}, получено: {{ version.json.commit }}"
+        - name: "Check /readiness handler"
+          ansible.builtin.uri:
+            url: "https://{{ domain }}/readiness"
+            return_content: true
+          register: readiness_result
+          until: readiness_result.status == 200
+          retries: 30
+          delay: 2
+        
+        - name: "Request version handler"
+          ansible.builtin.uri:
+            url: "https://{{ domain }}/version"
+            return_content: true
+          register: version
+        
+        - name: "Verify deployed JSON version matches image_tag"
+          ansible.builtin.assert:
+            that:
+              - version.json.commit == image_tag 
+            fail_msg: "Версия не совпадает! Ожидалось: {{ image_tag }}, получено: {{ version.json.commit }}"
 
   handlers:
     - name: "Validate nginx config"
@@ -250,4 +276,36 @@
         name: "nginx"
         state: "reloaded"
       listen: "Reload nginx"
+#=======================Удаление===========================
+- name: Удаление группы proxy
+  hosts: proxy
+  become: true
+  tasks:
+    - name: Общий блок задач для proxy
+      when: review_state == "absent"
+      block:
+        - name: "Delete nginx conf"
+          ansible.builtin.file:
+            path: /etc/nginx/conf.d/mr-{{ mr_id }}.conf
+            state: absent
+          notify: "Reload nginx"
 
+        - name: "Apply nginx config"
+          ansible.builtin.meta: flush_handlers
+
+        - name: "Delete acme directory"
+          ansible.builtin.file:
+            path: "{{ acme_dir }}"
+            state: absent
+
+  handlers:
+  - name: "Validate nginx config"
+    ansible.builtin.command: nginx -t
+    changed_when: false
+    listen: "Reload nginx"
+
+  - name: "Restart nginx service"
+    ansible.builtin.service:
+      name: "nginx"
+      state: "reloaded"
+    listen: "Reload nginx"
