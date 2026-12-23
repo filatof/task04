@@ -36,7 +36,7 @@
           community.postgresql.postgresql_user:
             login_db: postgres  # в начале подключаемя к системной базе, чтобы создать роль
             name: "review_mr_{{ mr_id }}"
-            password: "{{ vault_postgres_password }}"
+            password: "{{ db_password }}"
             role_attr_flags: LOGIN # В Postgres пользователь — это роль с правом LOGIN
             state: present
           become_user: postgres
