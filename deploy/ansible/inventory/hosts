@@ -1,0 +1,8 @@
+[proxy]
+proxy01 ansible_host=10.10.0.150
+
+[review]
+review01 ansible_host=10.10.0.151
+
+[db]
+db01 ansible_host=10.10.0.152
