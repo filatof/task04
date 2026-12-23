@@ -15,7 +15,6 @@
           mr_id={{ mr_id | default('не задан') }},
           image_tag={{ image_tag | default('не задан') }}
 
-
 - name: Настройка группы db
   hosts: db
   become: true
@@ -334,3 +333,41 @@
             path: "/srv/review/mr-{{ mr_id }}"
             state: absent
 
+- name: Удаление группы db
+  hosts: db
+  become: true
+  tasks:
+    - name: Общий блок задач для удаления db
+      when: review_state == "absent"
+      block:
+        - name: "Revoke access user review_mr_{{ mr_id }}"
+          community.postgresql.postgresql_pg_hba:
+            dest: /etc/postgresql/18/main/pg_hba.conf
+            contype: host
+            users: "review_mr_{{ mr_id }}"
+            source: "{{ hostvars['review01'].ansible_host }}/32"
+            databases: "review_mr_{{ mr_id }}"
+            state: absent
+          become_user: postgres
+          notify: Reload postgresql
+
+        - name: "Delete database review_mr_{{ mr_id }}"
+          community.postgresql.postgresql_db:
+            name: "review_mr_{{ mr_id }}"
+            state: absent
+          become_user: postgres
+
+        - name: "Delete user and role"
+          community.postgresql.postgresql_user:
+            login_db: postgres  
+            name: "review_mr_{{ mr_id }}"
+            role_attr_flags: LOGIN 
+            state: absent
+          become_user: postgres
+
+  handlers:
+    - name: "Reload postgresql"
+      ansible.builtin.service:
+        name: postgresql
+        state: reloaded
+      become: yes
