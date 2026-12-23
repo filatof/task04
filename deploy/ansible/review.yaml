@@ -309,3 +309,28 @@
       name: "nginx"
       state: "reloaded"
     listen: "Reload nginx"
+
+- name: Удаление группы review
+  hosts: review
+  become: true
+  tasks:
+    - name: Общий блок задач для review
+      when: review_state == "absent"
+      block:
+        - name: "Check docker-compose.yaml file"
+          ansible.builtin.stat:
+            path: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
+          register: docker_compose
+
+        - name: "Docker compose down"
+          community.docker.docker_compose_v2:
+            project_src: "/srv/review/mr-{{ mr_id }}"
+            state: absent
+          when: docker_compose.stat.exists
+          become: false
+            
+        - name: "Delete dir"
+          ansible.builtin.file:
+            path: "/srv/review/mr-{{ mr_id }}"
+            state: absent
+
