@@ -46,10 +46,13 @@ build_app:
 # Подготавливаем ssh соединение 
 .ssh_setup:
   stage: deploy
-  image: debian:bookworm-slim
+  image: python:3.13-slim-bookworm
+  variables:
+    ANSIBLE_PRIVATE_KEY_FILE: "~/.ssh/runner_ed25519"
   before_script:
     - apt update
-    - apt install -y openssh-client curl openssl gettext-base ca-certificates git
+    - apt install -y openssh-client git
+    - pip install --no-cache-dir ansible-core==2.22.1
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - install -m 600 "$SSH_PRIVATE_KEY" ~/.ssh/runner_ed25519
@@ -58,9 +61,12 @@ build_app:
     - runner_task04
 
 deploy_review:
-  extends: .ssh_setup 
+  extends: .ssh_setup
+  variables: 
+    ANSIBLE_CONFIG: "$CI_PROJECT_DIR/deploy/ansible/ansible.cfg"
   script:
-    - bash deploy/ci/create-review.sh "$CI_MERGE_REQUEST_IID" "$CI_COMMIT_SHA"
+    - ansible-galaxy collection install -r "$CI_PROJECT_DIR/deploy/ansible/requirements.yml"
+    - ansible-playbook "$CI_PROJECT_DIR/deploy/ansible/review.yaml" -e mr_id="$CI_MERGE_REQUEST_IID" -e image_tag="$CI_COMMIT_SHA"
   environment:
     name: review/mr-$CI_MERGE_REQUEST_IID
     url: https://mr-$CI_MERGE_REQUEST_IID.91-122-220-136.nip.io
@@ -74,7 +80,9 @@ stop_review_app:
   script:
     - WORK_DIR="$(mktemp -d)"
     - git clone --depth 1 --branch "$CI_DEFAULT_BRANCH" "$CI_REPOSITORY_URL" "$WORK_DIR"
-    - bash "$WORK_DIR/deploy/ci/destroy-review.sh" "$CI_MERGE_REQUEST_IID"
+    - export ANSIBLE_CONFIG="$WORK_DIR/deploy/ansible/ansible.cfg"
+    - ansible-galaxy collection install -r "$WORK_DIR/deploy/ansible/requirements.yml"
+    - ansible-playbook "$WORK_DIR/deploy/ansible/review.yaml" -e mr_id="$CI_MERGE_REQUEST_IID" -e review_state=absent
   when: manual
   environment:
     name: review/mr-$CI_MERGE_REQUEST_IID
