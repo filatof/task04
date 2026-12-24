@@ -123,6 +123,12 @@
     - name: Общий блок задач для proxy
       when: review_state == "present"
       block:
+        - name: "Create dir /etc/acme"
+          ansible.builtin.file:
+            path: "/etc/acme"
+            mode: "0755"
+            state: directory
+
         # Создаем ключ аккаунта
         - name: "Generate ACME account key"
           community.crypto.openssl_privatekey:
