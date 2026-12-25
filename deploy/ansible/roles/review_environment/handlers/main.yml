@@ -1,0 +1,7 @@
+---
+# handlers file for review_environment
+- name: "Reload postgresql"
+  ansible.builtin.service:
+    name: postgresql
+    state: reloaded
+  become: true
