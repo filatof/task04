@@ -1,6 +1,7 @@
-#SPDX-License-Identifier: MIT-0
 ---
 # defaults file for review_environment
 review_environment_state: "present"
 review_environment_memory_limit: 256m
 review_environment_seed_data: false
+review_environment_base_port: 10000
+review_environment_acme_directory: "https://acme-v02.api.letsencrypt.org/directory"

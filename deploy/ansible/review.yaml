@@ -4,16 +4,9 @@
   gather_facts: false
   tasks:
     - name: Validate input parameters
-      ansible.builtin.assert:
-        that:
-          - review_state in ['present', 'absent']
-          - (mr_id | default('') | string) is match('^[0-9]+$')
-          - review_state == 'absent' or (image_tag | default('') | string) is match('^[a-fA-F0-9]{40}$')
-        fail_msg: >-
-          Ошибка параметров! Проверьте:
-          review_state={{ review_state }},
-          mr_id={{ mr_id | default('не задан') }},
-          image_tag={{ image_tag | default('не задан') }}
+      ansible.builtin.include_role:
+        name: review_environment
+        tasks_from: validate
 
 - name: Создание на db01
   hosts: db

@@ -1,0 +1,5 @@
+review_environment_domain: "mr-{{ review_environment_id }}.{{ review_environment_base_domain }}"
+review_environment_port: "{{ (review_environment_base_port | int) + (review_environment_id | int) }}"
+review_environment_acme_dir: "/etc/acme/{{ review_environment_domain }}_ecc"
+review_environment_db_name: "review_mr_{{ review_environment_id }}"
+review_environment_db_user: "review_mr_{{ review_environment_id }}"

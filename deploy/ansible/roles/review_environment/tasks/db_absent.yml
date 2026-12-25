@@ -1,18 +1,18 @@
-- name: "Revoke access user review_mr_{{ mr_id }}"
+- name: "Revoke access user {{ review_environment_db_user }}"
   community.postgresql.postgresql_pg_hba:
     dest: /etc/postgresql/18/main/pg_hba.conf
     contype: host
-    users: "review_mr_{{ mr_id }}"
-    source: "{{ hostvars['review01'].ansible_host }}/32"
-    databases: "review_mr_{{ mr_id }}"
+    users: "{{ review_environment_db_user }}"
+    source: "{{ review_environment_app_host }}/32"
+    databases: "{{ review_environment_db_name }}"
     state: absent
   become: true
   become_user: postgres
   notify: Reload postgresql
 
-- name: "Delete database review_mr_{{ mr_id }}"
+- name: "Delete database {{ review_environment_db_name }}"
   community.postgresql.postgresql_db:
-    name: "review_mr_{{ mr_id }}"
+    name: "{{ review_environment_db_name }}"
     state: absent
   become: true
   become_user: postgres
@@ -20,7 +20,7 @@
 - name: "Delete user and role"
   community.postgresql.postgresql_user:
     login_db: postgres
-    name: "review_mr_{{ mr_id }}"
+    name: "{{ review_environment_db_user }}"
     role_attr_flags: LOGIN
     state: absent
   become: true

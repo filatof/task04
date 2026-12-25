@@ -17,7 +17,7 @@
     # Регистрация ключа аккаунта
     - name: "Ensure ACME account exists"
       community.crypto.acme_account:
-        acme_directory: "{{ acme_directory }}"
+        acme_directory: "{{ review_environment_acme_directory }}"
         account_key_src: /etc/acme/account.key
         state: present
         terms_agreed: true
@@ -25,7 +25,7 @@
     # Проверим есть ли цепочка для этого домена
     - name: "Check cert /etc/acme/<domain>_ecc/fullchain.cer"
       ansible.builtin.stat:
-        path: "{{ acme_dir }}/fullchain.cer"
+        path: "{{ review_environment_acme_dir }}/fullchain.cer"
       register: cert
 
     # "if": сертификата нет — готовим HTTP, выпускаем, устанавливаем
@@ -35,7 +35,7 @@
         - name: "Render HTTP config"
           ansible.builtin.template:
             src: "review-http.conf.j2"
-            dest: "/etc/nginx/conf.d/mr-{{ mr_id }}.conf"
+            dest: "/etc/nginx/conf.d/mr-{{ review_environment_id }}.conf"
             mode: '0644'
           notify: "Reload nginx"
 
@@ -44,36 +44,36 @@
 
         - name: "Ensure ACME directories"
           ansible.builtin.file:
-            path: "{{ acme_dir }}"
+            path: "{{ review_environment_acme_dir }}"
             state: directory
             mode: '0750'
 
         - name: "Generate domain private key"
           community.crypto.openssl_privatekey:
-            path: "{{ acme_dir }}/{{ domain }}.key"
+            path: "{{ review_environment_acme_dir }}/{{ review_environment_domain }}.key"
             type: ECC
             curve: secp384r1
             mode: '0600'
 
         - name: "Generate CSR"
           community.crypto.openssl_csr:
-            path: "{{ acme_dir }}/{{ domain }}.csr"
-            privatekey_path: "{{ acme_dir }}/{{ domain }}.key"
-            common_name: "{{ domain }}"
+            path: "{{ review_environment_acme_dir }}/{{ review_environment_domain }}.csr"
+            privatekey_path: "{{ review_environment_acme_dir }}/{{ review_environment_domain }}.key"
+            common_name: "{{ review_environment_domain }}"
             subject_alt_name:
-              - "DNS:{{ domain }}"
+              - "DNS:{{ review_environment_domain }}"
           register: csr
 
             # ВЫЗОВ 1: создаём заказ и получаем данные челленджа
         - name: "Create ACME challenge"
           community.crypto.acme_certificate:
-            acme_directory: "{{ acme_directory }}"
+            acme_directory: "{{ review_environment_acme_directory }}"
             account_key_src: /etc/acme/account.key
             modify_account: false
-            csr: "{{ acme_dir }}/{{ domain }}.csr"
-            dest: "{{ acme_dir }}/cert.cer"
-            fullchain_dest: "{{ acme_dir }}/fullchain.cer"
-            chain_dest: "{{ acme_dir }}/chain.cer"
+            csr: "{{ review_environment_acme_dir }}/{{ review_environment_domain }}.csr"
+            dest: "{{ review_environment_acme_dir }}/cert.cer"
+            fullchain_dest: "{{ review_environment_acme_dir }}/fullchain.cer"
+            chain_dest: "{{ review_environment_acme_dir }}/chain.cer"
             challenge: http-01
           register: acme_challenge
 
@@ -96,13 +96,13 @@
         # ВЫЗОВ 2: валидируем и сохраняем сертификат
         - name: "Validate challenge and save certificate"
           community.crypto.acme_certificate:
-            acme_directory: "{{ acme_directory }}"
+            acme_directory: "{{ review_environment_acme_directory }}"
             account_key_src: /etc/acme/account.key
             modify_account: false
-            csr: "{{ acme_dir }}/{{ domain }}.csr"
-            dest: "{{ acme_dir }}/cert.cer"
-            fullchain_dest: "{{ acme_dir }}/fullchain.cer"
-            chain_dest: "{{ acme_dir }}/chain.cer"
+            csr: "{{ review_environment_acme_dir }}/{{ review_environment_domain }}.csr"
+            dest: "{{ review_environment_acme_dir }}/cert.cer"
+            fullchain_dest: "{{ review_environment_acme_dir }}/fullchain.cer"
+            chain_dest: "{{ review_environment_acme_dir }}/chain.cer"
             challenge: http-01
             data: "{{ acme_challenge }}"
           when: acme_challenge is changed
@@ -120,7 +120,7 @@
     - name: "Render full nginx config with HTTPS"
       ansible.builtin.template:
         src: "review.conf.j2"
-        dest: "/etc/nginx/conf.d/mr-{{ mr_id }}.conf"
+        dest: "/etc/nginx/conf.d/mr-{{ review_environment_id }}.conf"
         mode: '0644'
       notify: "Reload nginx"
 
@@ -129,7 +129,7 @@
 
     - name: "Check /readiness handler"
       ansible.builtin.uri:
-        url: "https://{{ domain }}/readiness"
+        url: "https://{{ review_environment_domain }}/readiness"
         return_content: true
       register: readiness_result
       until: readiness_result.status == 200
@@ -138,12 +138,12 @@
 
     - name: "Request version handler"
       ansible.builtin.uri:
-        url: "https://{{ domain }}/version"
+        url: "https://{{ review_environment_domain }}/version"
         return_content: true
       register: version
 
     - name: "Verify deployed JSON version matches image_tag"
       ansible.builtin.assert:
         that:
-          - version.json.commit == image_tag
-        fail_msg: "Версия не совпадает! Ожидалось: {{ image_tag }}, получено: {{ version.json.commit }}"
+          - version.json.commit == review_environment_image_tag
+        fail_msg: "Версия не совпадает! Ожидалось: {{ review_environment_image_tag }}, получено: {{ version.json.commit }}"

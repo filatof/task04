@@ -1,6 +1,6 @@
 - name: "Create directory /srv/review/mr-<id>"
   ansible.builtin.file:
-    path: "/srv/review/mr-{{ mr_id }}"
+    path: "/srv/review/mr-{{ review_environment_id }}"
     owner: fill
     group: fill
     state: directory
@@ -10,7 +10,7 @@
 - name: "Template a .env file to /srv/review/mr-<id>/.env"
   ansible.builtin.template:
     src: env.j2
-    dest: /srv/review/mr-{{ mr_id }}/.env
+    dest: /srv/review/mr-{{ review_environment_id }}/.env
     owner: fill
     group: fill
     mode: '0600'
@@ -20,7 +20,7 @@
 - name: "Create docker-compose.yaml"
   ansible.builtin.copy:
     src: docker-compose.yaml
-    dest: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
+    dest: /srv/review/mr-{{ review_environment_id }}/docker-compose.yaml
     owner: fill
     group: fill
     mode: '0644'
@@ -28,7 +28,7 @@
 
 - name: "Start docker compose"
   community.docker.docker_compose_v2:
-    project_src: "/srv/review/mr-{{ mr_id }}"
+    project_src: "/srv/review/mr-{{ review_environment_id }}"
     state: present
     pull: missing
   become: false
