@@ -1,0 +1,18 @@
+- name: "Check docker-compose file"
+  ansible.builtin.stat:
+    path: /srv/review/mr-{{ mr_id }}/docker-compose.yaml
+  register: docker_compose
+  become: true
+
+- name: "Docker compose down"
+  community.docker.docker_compose_v2:
+    project_src: "/srv/review/mr-{{ mr_id }}"
+    state: absent
+  when: docker_compose.stat.exists
+  become: false
+
+- name: "Delete dir"
+  ansible.builtin.file:
+    path: "/srv/review/mr-{{ mr_id }}"
+    state: absent
+  become: true
