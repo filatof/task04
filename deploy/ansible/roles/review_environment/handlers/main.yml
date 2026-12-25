@@ -5,3 +5,16 @@
     name: postgresql
     state: reloaded
   become: true
+
+- name: "Validate nginx config"
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: "Reload nginx"
+  become: true
+
+- name: "Restart nginx service"
+  ansible.builtin.service:
+    name: "nginx"
+    state: "reloaded"
+  listen: "Reload nginx"
+  become: true
