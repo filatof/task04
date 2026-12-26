@@ -64,6 +64,7 @@ deploy_review:
   extends: .ssh_setup
   variables: 
     ANSIBLE_CONFIG: "$CI_PROJECT_DIR/deploy/ansible/ansible.cfg"
+  resource_group: review/mr-$CI_MERGE_REQUEST_IID
   script:
     - ansible-galaxy collection install -r "$CI_PROJECT_DIR/deploy/ansible/requirements.yml"
     - ansible-playbook "$CI_PROJECT_DIR/deploy/ansible/review.yaml" -e mr_id="$CI_MERGE_REQUEST_IID" -e image_tag="$CI_COMMIT_SHA"
@@ -77,6 +78,7 @@ stop_review_app:
   extends: .ssh_setup      
   variables:
     GIT_STRATEGY: none
+  resource_group: review/mr-$CI_MERGE_REQUEST_IID
   script:
     - WORK_DIR="$(mktemp -d)"
     - git clone --depth 1 --branch "$CI_DEFAULT_BRANCH" "$CI_REPOSITORY_URL" "$WORK_DIR"
