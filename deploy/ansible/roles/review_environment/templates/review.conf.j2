@@ -1,17 +1,17 @@
 server {
     listen 80;
-    server_name {{ domain }};
+    server_name {{ review_environment_domain }};
     location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
     location / { return 301 https://$host$request_uri; }
 }
 
 server {
     listen 443 ssl http2;
-    server_name {{ domain }};
-    ssl_certificate /etc/acme/{{ domain }}_ecc/fullchain.cer;
-    ssl_certificate_key /etc/acme/{{ domain }}_ecc/{{ domain }}.key;
+    server_name {{ review_environment_domain }};
+    ssl_certificate /etc/acme/{{ review_environment_domain }}_ecc/fullchain.cer;
+    ssl_certificate_key /etc/acme/{{ review_environment_domain }}_ecc/{{ review_environment_domain }}.key;
     location / {
-        proxy_pass http://{{ hostvars['review01'].ansible_host }}:{{ review_port }};
+        proxy_pass http://{{ review_environment_app_host }}:{{ review_environment_port }};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

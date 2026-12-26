@@ -1,0 +1,13 @@
+- name: Validate input parameters
+  ansible.builtin.assert:
+    that:
+      - review_environment_state in ['present', 'absent']
+      - (review_environment_id | default('') | string) is match('^[0-9]+$')
+      - review_environment_state == 'absent' or (review_environment_image_tag | default('') | string) is match('^[a-fA-F0-9]{40}$')
+      - review_environment_base_domain | default('') | length > 0
+    fail_msg: >-
+      Ошибка параметров! Проверьте:
+      review_state={{ review_environment_state }},
+      mr_id={{ review_environment_id | default('не задан', true) }},
+      image_tag={{ review_environment_image_tag | default('не задан', true) }},
+      base_domain={{ review_environment_base_domain | default('не задан', true) }}

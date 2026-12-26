@@ -1,12 +1,17 @@
 ansible_python_interpreter: "/usr/bin/python3"
 ansible_user: "fill"
-admin_username: "admin"
-app_port: 10000
-review_port: "{{ (app_port | int) + (mr_id | int) }}"
+
 ip_address: "91.122.220.136"
 ip_address_dash: "{{ ip_address | replace('.', '-') }}"
-domain: "mr-{{ mr_id }}.{{ ip_address_dash }}.nip.io"
-acme_dir: "/etc/acme/{{ domain }}_ecc"
-acme_directory: "https://acme-v02.api.letsencrypt.org/directory"
+
 review_state: "present"
-db_password: "{{ (vault_postgres_password ~ ':' ~ mr_id) | hash('sha256') }}"
+review_environment_id: "{{ mr_id | default('') }}"
+review_environment_image_tag: "{{ image_tag | default('') }}"
+review_environment_state: "{{ review_state }}"
+
+review_environment_base_domain: "{{ ip_address_dash }}.nip.io"
+review_environment_db_host: "{{ hostvars['db01'].ansible_host }}"
+review_environment_app_host: "{{ hostvars['review01'].ansible_host }}"
+review_environment_db_password: "{{ (vault_postgres_password ~ ':' ~ mr_id) | hash('sha256') }}"
+review_environment_admin_username: "admin"
+review_environment_admin_password: "{{ vault_miniflux_admin_password }}"

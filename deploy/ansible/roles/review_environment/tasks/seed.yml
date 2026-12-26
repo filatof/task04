@@ -1,0 +1,33 @@
+- name: "Get current feeds"
+  ansible.builtin.uri:
+    url: "https://{{ review_environment_domain }}/v1/feeds"
+    user: "{{ review_environment_admin_username }}"
+    password: "{{ review_environment_admin_password }}"
+    method: GET
+    force_basic_auth: true
+  register: feeds_list
+  no_log: true
+
+- name: "Import feeds from file"
+  ansible.builtin.uri:
+    url: "https://{{ review_environment_domain }}/v1/import"
+    user: "{{ review_environment_admin_username }}"
+    password: "{{ review_environment_admin_password }}"
+    method: POST
+    force_basic_auth: true
+    status_code: 201
+    body: "{{ lookup('ansible.builtin.file', 'feeds.opml') }}"
+  when: feeds_list.json | length == 0
+  changed_when: true
+  no_log: true
+
+- name: "Refresh news"
+  ansible.builtin.uri:
+    url: "https://{{ review_environment_domain }}/v1/feeds/refresh"
+    user: "{{ review_environment_admin_username }}"
+    password: "{{ review_environment_admin_password }}"
+    method: PUT
+    force_basic_auth: true
+    status_code: 204
+  when: feeds_list.json | length == 0
+  no_log: true

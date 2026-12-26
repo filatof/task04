@@ -3,6 +3,7 @@ services:
   miniflux:
     image: registry.gitlab.com/filatof/task04:${IMAGE_TAG:?"Please set IMAGE_TAG in .env file"}  
     restart: always
+    mem_limit: ${MEMORY_LIMIT:?"Please set limit memory"}
     ports:
       - "${HOST}:${APP_PORT}:8080"
     

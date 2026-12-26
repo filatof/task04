@@ -1,0 +1,15 @@
+- name: "Delete nginx conf"
+  ansible.builtin.file:
+    path: /etc/nginx/conf.d/mr-{{ review_environment_id }}.conf
+    state: absent
+  notify: "Reload nginx"
+  become: true
+
+- name: "Apply nginx config"
+  ansible.builtin.meta: flush_handlers
+
+- name: "Delete acme directory"
+  ansible.builtin.file:
+    path: "{{ review_environment_acme_dir }}"
+    state: absent
+  become: true

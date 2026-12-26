@@ -1,0 +1,52 @@
+- name: "Ensure python3-psycopg2"
+  ansible.builtin.apt:
+    name: python3-psycopg2
+    state: present
+  become: true
+
+- name: "Ensure acl is installed"
+  ansible.builtin.apt:
+    name: acl
+    state: present
+  become: true
+
+- name: "Create user and role"
+  community.postgresql.postgresql_user:
+    login_db: postgres  # в начале подключаемя к системной базе, чтобы создать роль
+    name: "{{ review_environment_db_name }}"
+    password: "{{ review_environment_db_password }}"
+    role_attr_flags: LOGIN # В Postgres пользователь — это роль с правом LOGIN
+    state: present
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: "Create a new database with name {{ review_environment_db_name }}"
+  community.postgresql.postgresql_db:
+    name: "{{ review_environment_db_name }}"
+    owner: "{{ review_environment_db_user }}" # Сразу делаем нового пользователя владельцем БД
+    state: present
+  become: true
+  become_user: postgres
+
+- name: "Revoke CONNECT,TEMP privilege on database from PUBLIC"
+  community.postgresql.postgresql_privs:
+    login_db: "{{ review_environment_db_name }}" # Теперь подключаемся уже к созданной базе
+    state: absent
+    privs: CONNECT,TEMP
+    type: database
+    roles: PUBLIC
+  become: true
+  become_user: postgres
+
+- name: "Grant user {{ review_environment_db_user }} access to databases {{ review_environment_db_name }} from {{ review_environment_app_host }}"
+  community.postgresql.postgresql_pg_hba:
+    dest: /etc/postgresql/18/main/pg_hba.conf
+    contype: host
+    users: "{{ review_environment_db_user }}"
+    source: "{{ review_environment_app_host }}/32"
+    databases: "{{ review_environment_db_name }}"
+    method: scram-sha-256
+  become: true
+  become_user: postgres
+  notify: Reload postgresql
