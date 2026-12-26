@@ -1,6 +1,6 @@
 # Review-окружения через Ansible
 
-Плейбук `review.yaml` создаёт и удаляет отдельное окружение Miniflux для каждого Merge Request. Обычно его запускает GitLab CI, но можно запустить и вручную.
+Плейбук `review.yaml` создаёт и удаляет отдельное окружение Miniflux для каждого Merge Request. Обычно его запускает GitLab CI, но можно запустить и вручную. Сами задачи лежат в роли [`review_environment`](roles/review_environment/README.md), а `review.yaml` вызывает их на нужных хостах.
 
 | Хост | Что создаётся для MR с номером `<id>` |
 |---|---|
@@ -21,10 +21,11 @@
 ## Настройка под свой стенд
 
 1. **Адреса ВМ** — в `inventory/hosts`.
-2. **Переменные** — в `inventory/group_vars/all/vars.yaml`: внешний IP (`ip_address`), пользователь SSH (`ansible_user`), логин администратора Miniflux (`admin_username`).
-3. **Значения, которые пока заданы прямо в файлах:**
+2. **Переменные** — в `inventory/group_vars/all/vars.yaml`: внешний IP (`ip_address`), пользователь SSH (`ansible_user`), логин администратора Miniflux (`review_environment_admin_username`).
+3. **Значения, которые пока заданы прямо в файлах роли** (`roles/review_environment/`):
    - образ в Registry — `files/docker-compose.yaml`;
-   - пользователь `fill` (владелец файлов) и версия PostgreSQL в пути к `pg_hba.conf` — `review.yaml`.
+   - пользователь `fill` (владелец файлов) — `tasks/review_present.yml`;
+   - версия PostgreSQL в пути к `pg_hba.conf` — `tasks/db_present.yml` и `tasks/db_absent.yml`.
 4. **Секреты** — в `inventory/group_vars/all/vault.yaml`. Файл зашифрован, поэтому без пароля от него создайте свой:
 
    ```bash
@@ -78,11 +79,16 @@ ansible-playbook review.yaml -e mr_id=901 -e review_state=absent
 | `mr_id` | номер MR, обязателен |
 | `image_tag` | тег образа: SHA коммита из 40 символов, обязателен при создании |
 | `review_state` | `present` (по умолчанию) — создать, `absent` — удалить |
+| `review_environment_memory_limit` | лимит памяти контейнера, по умолчанию `256m` |
+| `review_environment_seed_data` | загрузить тестовые ленты, по умолчанию `true`; `false` — оставить окружение пустым |
+
+Параметры проверяются до любых изменений на ВМ: при ошибке плейбук остановится и покажет полученные значения.
 
 Образ с таким тегом уже должен быть в Registry, его собирает job `build_app`.
 
 ## Проверка
 
 - В конце создания плейбук сам проверяет `/readiness` и сверяет коммит из `/version` с `image_tag`.
+- Тестовые ленты загружаются, только если в окружении ещё нет ни одной ленты. Статьи появляются через несколько секунд после окончания плейбука.
 - Повторный запуск с теми же параметрами должен дать `changed=0` на всех хостах, и при создании, и при удалении.
 - Не создавайте и не удаляйте одно и то же окружение много раз подряд: при удалении стирается и сертификат, а Let's Encrypt ограничивает повторный выпуск для одного домена.
