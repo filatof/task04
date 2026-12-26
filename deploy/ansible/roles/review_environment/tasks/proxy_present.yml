@@ -147,3 +147,7 @@
         that:
           - version.json.commit == review_environment_image_tag
         fail_msg: "Версия не совпадает! Ожидалось: {{ review_environment_image_tag }}, получено: {{ version.json.commit }}"
+
+    - name: "Seed test data"
+      ansible.builtin.include_tasks: seed.yml
+      when: review_environment_seed_data | bool
