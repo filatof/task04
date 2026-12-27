@@ -49,6 +49,13 @@ build_app:
   image: python:3.13-slim-bookworm
   variables:
     ANSIBLE_PRIVATE_KEY_FILE: "~/.ssh/runner_ed25519"
+    ANSIBLE_COLLECTIONS_PATH: "$CI_PROJECT_DIR/.ansible/collections"
+  cache:
+    key:
+      files:
+        - deploy/ansible/requirements.yml
+    paths:
+      - .ansible/collections
   before_script:
     - apt update
     - apt install -y openssh-client git
